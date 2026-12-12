@@ -26,7 +26,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/usuarios")
-@Tag(name = "Usuarios", description = "Gestión de cuentas de usuario (solo ADMIN)")
+@Tag(name = "Usuarios", description = "Gestión de usuarios (solo ADMIN)")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
@@ -35,15 +35,15 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
-    @Operation(summary = "Listar usuarios activos")
+    @Operation(summary = "Listar todos los usuarios")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Usuarios activos"),
+            @ApiResponse(responseCode = "200", description = "Todos los usuarios, activos e inactivos"),
             @ApiResponse(responseCode = "401", description = "No autenticado"),
             @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN")
     })
     @GetMapping
     public ResponseEntity<List<UsuarioResponse>> listar() {
-        return ResponseEntity.ok(usuarioService.listarActivos());
+        return ResponseEntity.ok(usuarioService.listarTodos());
     }
 
     @Operation(summary = "Listar usuarios activos por rol")
@@ -58,7 +58,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.porRol(rol));
     }
 
-    @Operation(summary = "Buscar usuarios activos por nombre o email")
+    @Operation(summary = "Buscar usuarios por nombre o email")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Usuarios que coinciden con la búsqueda"),
             @ApiResponse(responseCode = "400", description = "Parámetro q ausente"),

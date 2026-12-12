@@ -32,8 +32,8 @@ public class UsuarioService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public List<UsuarioResponse> listarActivos() {
-        return usuarioRepository.findByActivoTrue().stream().map(UsuarioMapper::toResponse).toList();
+    public List<UsuarioResponse> listarTodos() {
+        return usuarioRepository.findAll().stream().map(UsuarioMapper::toResponse).toList();
     }
 
     public UsuarioResponse obtener(Long id) {
@@ -42,10 +42,18 @@ public class UsuarioService {
 
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public UsuarioResponse crear(CrearUsuarioRequest request) {
-        String email = request.email().trim();
-        String codigo = limpiarCodigo(request.codigoUniversitario());
+        return crearInterno(request.nombre(), request.apellido(), request.email(), request.password(),
+                request.codigoUniversitario(), request.rol());
+    }
 
-        if (usuarioRepository.existsByEmail(email)) {
+    // Única ruta de creación: register (rol forzado USUARIO vía AuthService) y crear ADMIN pasan por aquí
+    @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
+    public UsuarioResponse crearInterno(String nombre, String apellido, String email, String password,
+                                        String codigoUniversitario, Rol rol) {
+        String emailLimpio = email.trim();
+        String codigo = limpiarCodigo(codigoUniversitario);
+
+        if (usuarioRepository.existsByEmail(emailLimpio)) {
             throw new ConflictException("Ya existe un usuario con ese email");
         }
         if (codigo != null && usuarioRepository.existsByCodigoUniversitario(codigo)) {
@@ -53,12 +61,12 @@ public class UsuarioService {
         }
 
         Usuario usuario = new Usuario();
-        usuario.setNombre(request.nombre());
-        usuario.setApellido(request.apellido());
-        usuario.setEmail(email);
-        usuario.setPassword(passwordEncoder.encode(request.password()));
+        usuario.setNombre(nombre);
+        usuario.setApellido(apellido);
+        usuario.setEmail(emailLimpio);
+        usuario.setPassword(passwordEncoder.encode(password));
         usuario.setCodigoUniversitario(codigo);
-        usuario.setRol(request.rol());
+        usuario.setRol(rol);
         usuario.setActivo(true);
         usuario.setFechaRegistro(LocalDateTime.now());
         return UsuarioMapper.toResponse(usuarioRepository.save(usuario));
@@ -121,7 +129,7 @@ public class UsuarioService {
 
     public List<UsuarioResponse> buscar(String q) {
         if (q == null || q.isBlank()) {
-            return listarActivos();
+            return listarTodos();
         }
         return usuarioRepository.buscarPorNombreApellidoOEmail(q.trim()).stream()
                 .map(UsuarioMapper::toResponse).toList();

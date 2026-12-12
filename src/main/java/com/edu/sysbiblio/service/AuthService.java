@@ -4,7 +4,6 @@ import com.edu.sysbiblio.dto.request.LoginRequest;
 import com.edu.sysbiblio.dto.request.RegisterRequest;
 import com.edu.sysbiblio.dto.response.LoginResponse;
 import com.edu.sysbiblio.dto.response.UsuarioResponse;
-import com.edu.sysbiblio.exception.ConflictException;
 import com.edu.sysbiblio.exception.ResourceNotFoundException;
 import com.edu.sysbiblio.mapper.UsuarioMapper;
 import com.edu.sysbiblio.model.jpa.Rol;
@@ -28,38 +27,21 @@ public class AuthService {
     private final TokenRevocadoRepository tokenRevocadoRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final UsuarioService usuarioService;
 
     public AuthService(UsuarioRepository usuarioRepository, TokenRevocadoRepository tokenRevocadoRepository,
-                       PasswordEncoder passwordEncoder, JwtService jwtService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService, UsuarioService usuarioService) {
         this.usuarioRepository = usuarioRepository;
         this.tokenRevocadoRepository = tokenRevocadoRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.usuarioService = usuarioService;
     }
 
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public UsuarioResponse register(RegisterRequest request) {
-        String email = request.email().trim();
-        String codigo = request.codigoUniversitario() == null || request.codigoUniversitario().isBlank()
-                ? null : request.codigoUniversitario().trim();
-
-        if (usuarioRepository.existsByEmail(email)) {
-            throw new ConflictException("Ya existe un usuario con ese email");
-        }
-        if (codigo != null && usuarioRepository.existsByCodigoUniversitario(codigo)) {
-            throw new ConflictException("Ya existe un usuario con ese código universitario");
-        }
-
-        Usuario usuario = new Usuario();
-        usuario.setNombre(request.nombre());
-        usuario.setApellido(request.apellido());
-        usuario.setEmail(email);
-        usuario.setPassword(passwordEncoder.encode(request.password()));
-        usuario.setCodigoUniversitario(codigo);
-        usuario.setRol(Rol.USUARIO);
-        usuario.setActivo(true);
-        usuario.setFechaRegistro(LocalDateTime.now());
-        return UsuarioMapper.toResponse(usuarioRepository.save(usuario));
+        return usuarioService.crearInterno(request.nombre(), request.apellido(), request.email(),
+                request.password(), request.codigoUniversitario(), Rol.USUARIO);
     }
 
     public LoginResponse login(LoginRequest request) {

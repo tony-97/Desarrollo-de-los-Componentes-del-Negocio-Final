@@ -151,6 +151,25 @@ class AuthTests {
     }
 
     @Test
+    void bearerInvalidoEnEndpointsPublicosSeIgnoraYEnProtegidosDevuelve401() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .header("Authorization", "Bearer basura")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registroJson("ana@uni.edu", "password123", "U001")))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Authorization", "Bearer basura")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(credencialesJson("ana@uni.edu", "password123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").exists());
+
+        mockMvc.perform(get("/api/auth/perfil").header("Authorization", "Bearer basura"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void perfilSinTokenOConTokenInvalidoDevuelve401() throws Exception {
         mockMvc.perform(get("/api/auth/perfil"))
                 .andExpect(status().isUnauthorized())

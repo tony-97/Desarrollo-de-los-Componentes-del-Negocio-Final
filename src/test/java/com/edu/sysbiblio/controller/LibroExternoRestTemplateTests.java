@@ -77,7 +77,7 @@ class LibroExternoRestTemplateTests {
                 .andExpect(jsonPath("$.titulo").value("Effective Java"))
                 .andExpect(jsonPath("$.fechaPublicacion").value("2017"))
                 .andExpect(jsonPath("$.numeroPaginas").value(416))
-                .andExpect(jsonPath("$.publishers[0]").value("Addison-Wesley Professional"));
+                .andExpect(jsonPath("$.editores[0]").value("Addison-Wesley Professional"));
         server.verify();
     }
 

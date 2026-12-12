@@ -2,8 +2,10 @@ package com.edu.sysbiblio.dto.request;
 
 import java.time.LocalDateTime;
 
-// shortcut: PUT no cambia usuario/libro/estado a propósito; cambiarlos ahí rompería el stock sin devolver/crear. Se crea/borra un préstamo en su lugar.
+// PUT puede reasignar usuario/libro (null = no cambia); el stock se mueve en el servicio si el préstamo no está DEVUELTO
 public record ActualizarPrestamoRequest(
+        Long usuarioId,
+        Long libroId,
         LocalDateTime fechaPrestamo,
         LocalDateTime fechaLimite,
         String observaciones) {

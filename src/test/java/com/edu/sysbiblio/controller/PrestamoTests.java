@@ -476,6 +476,126 @@ class PrestamoTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void getDerivaVencidoSinPersistirlo() throws Exception {
+        String adminToken = login(guardarUsuario("admin@uni.edu", Rol.ADMIN));
+        Usuario ana = guardarUsuario("ana@uni.edu", Rol.USUARIO);
+        Libro l1 = guardarLibro("978-001", "Vencido", 5, 5);
+        Libro l2 = guardarLibro("978-002", "Vigente", 5, 5);
+        Libro l3 = guardarLibro("978-003", "DevueltoVencido", 5, 5);
+        Prestamo vencido = guardarPrestamoDirecto(ana, l1, LocalDateTime.now().minusDays(1), EstadoPrestamo.ACTIVO);
+        Prestamo vigente = guardarPrestamoDirecto(ana, l2, LocalDateTime.now().plusDays(5), EstadoPrestamo.ACTIVO);
+        Prestamo devuelto = guardarPrestamoDirecto(ana, l3, LocalDateTime.now().minusDays(1), EstadoPrestamo.DEVUELTO);
+
+        mockMvc.perform(get("/api/prestamos/" + vencido.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("VENCIDO"));
+        mockMvc.perform(get("/api/prestamos/" + vigente.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("ACTIVO"));
+        mockMvc.perform(get("/api/prestamos/" + devuelto.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("DEVUELTO"));
+        // Lo persistido no cambia: sigue ACTIVO en DB
+        assertEquals(EstadoPrestamo.ACTIVO,
+                prestamoRepository.findById(vencido.getId()).orElseThrow().getEstado());
+    }
+
+    @Test
+    void putReasignaUsuarioYLibroMueveStockSinHistorialYDevueltoNoMueve() throws Exception {
+        String adminToken = login(guardarUsuario("admin@uni.edu", Rol.ADMIN));
+        Usuario ana = guardarUsuario("ana@uni.edu", Rol.USUARIO);
+        Usuario beto = guardarUsuario("beto@uni.edu", Rol.USUARIO);
+        Libro l1 = guardarLibro("978-001", "Uno", 5, 5);
+        Libro l2 = guardarLibro("978-002", "Dos", 2, 2);
+        Prestamo prestamo = crearPrestamo(adminToken, ana, l1);
+        assertEquals(4, libroRepository.findById(l1.getId()).orElseThrow().getStockDisponible());
+        long historialAntes = historialRepository.count();
+
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":%d,\"libroId\":%d}".formatted(beto.getId(), l2.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuarioId").value(beto.getId()))
+                .andExpect(jsonPath("$.libroId").value(l2.getId()));
+        assertEquals(5, libroRepository.findById(l1.getId()).orElseThrow().getStockDisponible());
+        assertEquals(1, libroRepository.findById(l2.getId()).orElseThrow().getStockDisponible());
+        assertEquals(historialAntes, historialRepository.count());
+
+        // DEVUELTO: reasignar no mueve stock
+        mockMvc.perform(patch("/api/prestamos/" + prestamo.getId() + "/devolver")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        assertEquals(2, libroRepository.findById(l2.getId()).orElseThrow().getStockDisponible());
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":%d,\"libroId\":%d}".formatted(ana.getId(), l1.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuarioId").value(ana.getId()))
+                .andExpect(jsonPath("$.libroId").value(l1.getId()));
+        assertEquals(5, libroRepository.findById(l1.getId()).orElseThrow().getStockDisponible());
+        assertEquals(2, libroRepository.findById(l2.getId()).orElseThrow().getStockDisponible());
+    }
+
+    @Test
+    void putReasignaRespetaInvariantes409Y404() throws Exception {
+        String adminToken = login(guardarUsuario("admin@uni.edu", Rol.ADMIN));
+        Usuario ana = guardarUsuario("ana@uni.edu", Rol.USUARIO);
+        Usuario beto = guardarUsuario("beto@uni.edu", Rol.USUARIO);
+        Usuario cata = guardarUsuario("cata@uni.edu", Rol.USUARIO);
+        Libro l1 = guardarLibro("978-001", "Uno", 5, 5);
+        Libro sinStock = guardarLibro("978-002", "Agotado", 1, 0);
+        Libro l3 = guardarLibro("978-003", "Tres", 5, 5);
+        Prestamo prestamo = crearPrestamo(adminToken, ana, l1);
+        crearPrestamo(adminToken, beto, l1);
+        guardarPrestamoDirecto(cata, guardarLibro("978-004", "Cuatro", 1, 1),
+                LocalDateTime.now().plusDays(5), EstadoPrestamo.ACTIVO);
+        guardarPrestamoDirecto(cata, guardarLibro("978-005", "Cinco", 1, 1),
+                LocalDateTime.now().plusDays(5), EstadoPrestamo.ACTIVO);
+        guardarPrestamoDirecto(cata, guardarLibro("978-006", "Seis", 1, 1),
+                LocalDateTime.now().plusDays(5), EstadoPrestamo.ACTIVO);
+
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":999999}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"libroId\":999999}"))
+                .andExpect(status().isNotFound());
+        // Libro nuevo sin stock
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"libroId\":%d}".formatted(sinStock.getId())))
+                .andExpect(status().isConflict());
+        // Nuevo usuario ya tiene activo el mismo libro (l1)
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":%d}".formatted(beto.getId())))
+                .andExpect(status().isConflict());
+        // Nuevo usuario ya tiene 3 activos
+        mockMvc.perform(put("/api/prestamos/" + prestamo.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":%d,\"libroId\":%d}".formatted(cata.getId(), l3.getId())))
+                .andExpect(status().isConflict());
+
+        // Nada cambió tras los intentos rechazados
+        Prestamo intacto = prestamoRepository.findById(prestamo.getId()).orElseThrow();
+        assertEquals(ana.getId(), intacto.getUsuario().getId());
+        assertEquals(l1.getId(), intacto.getLibro().getId());
+        assertEquals(3, libroRepository.findById(l1.getId()).orElseThrow().getStockDisponible());
+    }
+
     private Prestamo crearPrestamo(String adminToken, Usuario prestatario, Libro libro) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/prestamos")
                         .header("Authorization", "Bearer " + adminToken)

@@ -1,6 +1,8 @@
 package com.edu.sysbiblio.controller;
 
+import com.edu.sysbiblio.model.jpa.EstadoPrestamo;
 import com.edu.sysbiblio.model.jpa.Libro;
+import com.edu.sysbiblio.model.jpa.Prestamo;
 import com.edu.sysbiblio.model.jpa.Rol;
 import com.edu.sysbiblio.model.jpa.Usuario;
 import com.edu.sysbiblio.repository.jpa.LibroRepository;
@@ -23,6 +25,7 @@ import java.time.LocalDateTime;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -215,6 +218,49 @@ class LibroTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(libroJson("978-999", "Titulo Nuevo", "Autor Nuevo", 7, 6)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void putStockNoPuedeChocarConPrestamosActivos409YDevolverNoDesborda() throws Exception {
+        String adminToken = crearYLoguear("admin@uni.edu", Rol.ADMIN);
+        crearYLoguear("ana@uni.edu", Rol.USUARIO);
+        Usuario prestatario = usuarioRepository.findByEmail("ana@uni.edu").orElseThrow();
+        // 1 copia prestada: total 5, disponible 4
+        Libro libro = guardarLibro("978-001", "Prestado", "Autor", "Ficcion", 5, 4, true);
+        Prestamo prestamo = new Prestamo();
+        prestamo.setUsuario(prestatario);
+        prestamo.setLibro(libro);
+        prestamo.setFechaPrestamo(LocalDateTime.now().minusDays(1));
+        prestamo.setFechaLimite(LocalDateTime.now().plusDays(13));
+        prestamo.setEstado(EstadoPrestamo.ACTIVO);
+        prestamo = prestamoRepository.save(prestamo);
+
+        // disponible = total ignoraría la copia prestada -> 409
+        mockMvc.perform(put("/api/libros/" + libro.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(libroJson("978-001", "Prestado", "Autor", 5, 5)))
+                .andExpect(status().isConflict());
+        // total < activos -> 409
+        mockMvc.perform(put("/api/libros/" + libro.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(libroJson("978-001", "Prestado", "Autor", 0, 0)))
+                .andExpect(status().isConflict());
+        // PUT válido respeta la copia prestada -> 200
+        mockMvc.perform(put("/api/libros/" + libro.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(libroJson("978-001", "Prestado", "Autor", 5, 4)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockDisponible").value(4));
+
+        // Devolver tras el PUT legítimo nunca supera stockTotal
+        mockMvc.perform(patch("/api/prestamos/" + prestamo.getId() + "/devolver")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertEquals(5,
+                libroRepository.findById(libro.getId()).orElseThrow().getStockDisponible());
     }
 
     @Test

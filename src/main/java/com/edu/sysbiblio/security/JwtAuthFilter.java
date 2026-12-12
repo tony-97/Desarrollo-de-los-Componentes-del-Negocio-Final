@@ -1,5 +1,6 @@
 package com.edu.sysbiblio.security;
 
+import com.edu.sysbiblio.exception.GlobalExceptionHandler;
 import com.edu.sysbiblio.model.jpa.Usuario;
 import com.edu.sysbiblio.repository.jpa.UsuarioRepository;
 import com.edu.sysbiblio.repository.mongo.TokenRevocadoRepository;
@@ -19,8 +20,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +42,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        // En rutas públicas (misma lista permitAll de SecurityConfig) un Bearer inválido se ignora y se sigue sin autenticar
+        if (esPublica(request.getRequestURI())) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
@@ -76,15 +80,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    static boolean esPublica(String path) {
+        return "/api/auth/register".equals(path) || "/api/auth/login".equals(path)
+                || path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui")
+                || "/swagger-ui.html".equals(path) || "/error".equals(path);
+    }
+
     static void escribirJson(HttpServletResponse response, HttpServletRequest request, ObjectMapper mapper,
                              HttpStatus status, String message) throws IOException {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
-        body.put("message", message);
-        body.put("path", request.getRequestURI());
-        body.put("fieldErrors", Map.of());
+        var body = GlobalExceptionHandler.ErrorResponse.of(status, message, request.getRequestURI(), Map.of());
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         mapper.writeValue(response.getOutputStream(), body);

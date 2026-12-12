@@ -47,14 +47,14 @@ public class LibroExternoService {
             if (ex.getStatusCode() == HttpStatus.NOT_FOUND) {
                 throw new ResourceNotFoundException("Libro externo no encontrado para ISBN " + isbn);
             }
-            throw new ExternalServiceException("Open Library respondió " + ex.getStatusCode().value());
+            throw new ExternalServiceException("Open Library respondió " + ex.getStatusCode().value(), ex);
         } catch (ResourceAccessException ex) {
             if (esTimeout(ex)) {
-                throw new ExternalTimeoutException("Tiempo de espera agotado consultando Open Library");
+                throw new ExternalTimeoutException("Tiempo de espera agotado consultando Open Library", ex);
             }
-            throw new ExternalServiceException("No se pudo contactar Open Library");
+            throw new ExternalServiceException("No se pudo contactar Open Library", ex);
         } catch (RestClientException ex) {
-            throw new ExternalServiceException("Error consultando Open Library");
+            throw new ExternalServiceException("Error consultando Open Library", ex);
         }
         if (payload == null) {
             throw new ResourceNotFoundException("Libro externo no encontrado para ISBN " + isbn);
@@ -72,6 +72,7 @@ public class LibroExternoService {
     public List<LibroExternoResumenResponse> buscar(String q) {
         GoogleBooksResponse payload;
         try {
+            // shortcut: el endpoint es WebMVC y no puede devolver Mono sin stack reactivo; se mantiene el pipeline Mono de WebClient (diseño async de la spec) y block() solo en este borde MVC, upgrade: controller WebFlux si se necesita async real
             payload = webClient.get()
                     .uri(uriBuilder -> uriBuilder.path("/volumes").queryParam("q", q).build())
                     .retrieve()
@@ -79,12 +80,12 @@ public class LibroExternoService {
                     .timeout(Duration.ofMillis(readTimeoutMs))
                     .block();
         } catch (WebClientResponseException ex) {
-            throw new ExternalServiceException("Google Books respondió " + ex.getStatusCode().value());
+            throw new ExternalServiceException("Google Books respondió " + ex.getStatusCode().value(), ex);
         } catch (Exception ex) {
             if (esTimeout(ex)) {
-                throw new ExternalTimeoutException("Tiempo de espera agotado consultando Google Books");
+                throw new ExternalTimeoutException("Tiempo de espera agotado consultando Google Books", ex);
             }
-            throw new ExternalServiceException("No se pudo contactar Google Books");
+            throw new ExternalServiceException("No se pudo contactar Google Books", ex);
         }
         if (payload == null || payload.items() == null) {
             return List.of();

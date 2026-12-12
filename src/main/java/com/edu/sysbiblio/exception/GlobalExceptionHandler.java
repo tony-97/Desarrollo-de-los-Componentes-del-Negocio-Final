@@ -66,6 +66,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ErrorResponse> handleExternalService(ExternalServiceException ex,
+                                                               HttpServletRequest request) {
+        return build(HttpStatus.BAD_GATEWAY, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(ExternalTimeoutException.class)
+    public ResponseEntity<ErrorResponse> handleExternalTimeout(ExternalTimeoutException ex,
+                                                               HttpServletRequest request) {
+        return build(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleServerError(Exception ex, HttpServletRequest request) {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request, Map.of());

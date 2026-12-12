@@ -4,6 +4,7 @@ import com.edu.sysbiblio.model.jpa.Libro;
 import com.edu.sysbiblio.model.jpa.Rol;
 import com.edu.sysbiblio.model.jpa.Usuario;
 import com.edu.sysbiblio.repository.jpa.LibroRepository;
+import com.edu.sysbiblio.repository.jpa.PrestamoRepository;
 import com.edu.sysbiblio.repository.jpa.UsuarioRepository;
 import com.edu.sysbiblio.repository.mongo.TokenRevocadoRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -42,6 +43,9 @@ class LibroTests {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
+    private PrestamoRepository prestamoRepository;
+
+    @Autowired
     private TokenRevocadoRepository tokenRevocadoRepository;
 
     @Autowired
@@ -50,6 +54,7 @@ class LibroTests {
     @BeforeEach
     void limpiar() {
         tokenRevocadoRepository.deleteAll();
+        prestamoRepository.deleteAll();
         libroRepository.deleteAll();
         usuarioRepository.deleteAll();
     }

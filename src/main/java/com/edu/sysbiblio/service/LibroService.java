@@ -5,8 +5,10 @@ import com.edu.sysbiblio.dto.response.LibroResponse;
 import com.edu.sysbiblio.exception.ConflictException;
 import com.edu.sysbiblio.exception.ResourceNotFoundException;
 import com.edu.sysbiblio.mapper.LibroMapper;
+import com.edu.sysbiblio.model.jpa.EstadoPrestamo;
 import com.edu.sysbiblio.model.jpa.Libro;
 import com.edu.sysbiblio.repository.jpa.LibroRepository;
+import com.edu.sysbiblio.repository.jpa.PrestamoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +18,11 @@ import java.util.List;
 public class LibroService {
 
     private final LibroRepository libroRepository;
+    private final PrestamoRepository prestamoRepository;
 
-    public LibroService(LibroRepository libroRepository) {
+    public LibroService(LibroRepository libroRepository, PrestamoRepository prestamoRepository) {
         this.libroRepository = libroRepository;
+        this.prestamoRepository = prestamoRepository;
     }
 
     public List<LibroResponse> listarActivos() {
@@ -64,6 +68,10 @@ public class LibroService {
 
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public void eliminar(Long id) {
+        if (prestamoRepository.existsByLibroIdAndEstadoIn(id,
+                List.of(EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO))) {
+            throw new ConflictException("No se puede eliminar un libro con préstamos activos");
+        }
         Libro libro = buscarActivo(id);
         libro.setActivo(false);
         libroRepository.save(libro);

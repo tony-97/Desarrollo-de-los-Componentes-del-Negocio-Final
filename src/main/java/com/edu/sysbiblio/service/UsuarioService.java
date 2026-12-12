@@ -7,7 +7,9 @@ import com.edu.sysbiblio.exception.ConflictException;
 import com.edu.sysbiblio.exception.ResourceNotFoundException;
 import com.edu.sysbiblio.mapper.UsuarioMapper;
 import com.edu.sysbiblio.model.jpa.Rol;
+import com.edu.sysbiblio.model.jpa.EstadoPrestamo;
 import com.edu.sysbiblio.model.jpa.Usuario;
+import com.edu.sysbiblio.repository.jpa.PrestamoRepository;
 import com.edu.sysbiblio.repository.jpa.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,13 @@ import java.util.List;
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
+    private final PrestamoRepository prestamoRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PrestamoRepository prestamoRepository,
+                          PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
+        this.prestamoRepository = prestamoRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -99,9 +104,12 @@ public class UsuarioService {
         return UsuarioMapper.toResponse(usuarioRepository.save(usuario));
     }
 
-    // shortcut: active-loan delete guard (409) arrives in ticket 05; soft delete only here
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public void eliminar(Long id) {
+        if (prestamoRepository.existsByUsuarioIdAndEstadoIn(id,
+                List.of(EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO))) {
+            throw new ConflictException("No se puede eliminar un usuario con préstamos activos");
+        }
         Usuario usuario = buscar(id);
         usuario.setActivo(false);
         usuarioRepository.save(usuario);

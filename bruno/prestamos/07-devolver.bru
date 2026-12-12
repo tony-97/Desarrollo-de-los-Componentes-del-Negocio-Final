@@ -1,0 +1,15 @@
+meta {
+  name: Devolver prestamo (ADMIN)
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/api/prestamos/1/devolver
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

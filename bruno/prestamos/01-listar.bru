@@ -1,0 +1,15 @@
+meta {
+  name: Listar prestamos (ADMIN)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/prestamos
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

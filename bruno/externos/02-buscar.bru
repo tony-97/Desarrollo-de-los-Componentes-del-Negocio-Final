@@ -1,0 +1,19 @@
+meta {
+  name: Buscar externos por titulo/autor (Google Books)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/libros/externos/buscar
+  body: none
+  auth: bearer
+}
+
+query {
+  q: java
+}
+
+auth:bearer {
+  token: {{token}}
+}

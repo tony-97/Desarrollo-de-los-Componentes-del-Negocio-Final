@@ -1,0 +1,15 @@
+meta {
+  name: Buscar externo por ISBN (Open Library)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/libros/externos/isbn/9788420474588
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

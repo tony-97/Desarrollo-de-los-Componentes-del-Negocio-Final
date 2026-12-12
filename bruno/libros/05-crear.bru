@@ -1,0 +1,28 @@
+meta {
+  name: Crear libro
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/libros
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+{
+  "isbn": "9780132350884",
+  "titulo": "Clean Code",
+  "autor": "Robert C. Martin",
+  "editorial": "Prentice Hall",
+  "anioPublicacion": 2019,
+  "categoria": "Informatica",
+  "stockTotal": 3,
+  "stockDisponible": 3
+}
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Prestamos por usuario (ADMIN)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/prestamos/usuario/2
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Obtener entrada de historial
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/historial/652f1b2c0000000000000001
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

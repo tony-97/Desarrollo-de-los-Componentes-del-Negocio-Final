@@ -1,0 +1,15 @@
+meta {
+  name: Prestamos vencidos (ADMIN)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/prestamos/vencidos
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

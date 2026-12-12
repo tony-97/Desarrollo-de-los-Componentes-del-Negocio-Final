@@ -1,0 +1,26 @@
+meta {
+  name: Crear usuario
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/usuarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+{
+  "nombre": "Luis",
+  "apellido": "Perez",
+  "email": "luis.perez@uni.edu",
+  "password": "Usuario123*",
+  "codigoUniversitario": "UNI2024002",
+  "rol": "USUARIO"
+}
+}

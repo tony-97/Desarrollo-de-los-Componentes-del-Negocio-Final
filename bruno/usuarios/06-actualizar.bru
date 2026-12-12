@@ -1,0 +1,25 @@
+meta {
+  name: Actualizar usuario
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/usuarios/2
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+{
+  "nombre": "Ana",
+  "apellido": "Garcia Lopez",
+  "email": "ana.garcia@uni.edu",
+  "rol": "USUARIO",
+  "activo": true
+}
+}

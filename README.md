@@ -20,9 +20,16 @@ docker compose up -d
 # 2. Load the seed script (creates schema + sample data in the `sysbiblio` database)
 cmd /c "docker exec -i sysbiblio-mysql mysql -uroot -prootpassword < seed.sql"
 
-# 3. Run the app (default profile is `local`, port 8080)
-.\mvnw.cmd spring-boot:run
+# 3. Run the app with the explicit `local` profile (port 8080)
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+# (equivalent: $env:SPRING_PROFILES_ACTIVE="local" before running)
 ```
+
+Sin perfil explícito la app **no arranca** a propósito: no hay `spring.profiles.default`
+ni secreto JWT por defecto en la configuración base (`app.jwt.secret=${JWT_SECRET}` sin
+default, fail-fast). El perfil `local` aporta un secreto **DEV-ONLY** y defaults de
+Docker local (incl. password de BD local); cualquier despliegue real debe definir
+`JWT_SECRET` por entorno y usar el perfil `cloud`.
 
 Notes on the seed:
 
@@ -47,6 +54,10 @@ Notes on the seed:
 | `ana.garcia@uni.edu` | `Usuario123*` | `USUARIO` |
 | `luis.perez@uni.edu` | `Usuario123*` | `USUARIO` |
 
+> ⚠️ **Solo local/grading**: la cuenta `admin@uni.edu` / `Admin123*` (y el resto de
+> credenciales sembradas) es para evaluación local. Cámbiela —o elimínela— antes de
+> cualquier despliegue real.
+
 Seed data: 5 libros (varied `categoria`/`stock`), 3 prestamos (2 `ACTIVO` with stock
 already decremented, 1 `DEVUELTO`). Passwords are stored as real BCrypt hashes.
 
@@ -59,10 +70,12 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/login `
 
 ## Profiles and environment variables
 
-`spring.profiles.default=local`, so plain `spring-boot:run` uses `application-local.properties`
-with working defaults for a Dockerized local stack. The `cloud` profile
+There is intentionally **no default profile**: boot must select one explicitly —
+`local` (exact flag above, or `SPRING_PROFILES_ACTIVE=local`) for Docker development,
+or `cloud` for deployment. The `cloud` profile
 (`application-cloud.properties`) has **no defaults** for the database/JWT values — they
-must be supplied via environment variables (see `.env.example`).
+must be supplied via environment variables (see `.env.example`); the base
+`application.properties` likewise fails fast without `JWT_SECRET`.
 
 | Variable | Local default | Cloud | Used for |
 |---|---|---|---|
@@ -70,7 +83,7 @@ must be supplied via environment variables (see `.env.example`).
 | `DB_USERNAME` | `sysbiblio` | required | MySQL user |
 | `DB_PASSWORD` | `sysbiblio` | required | MySQL password |
 | `MONGO_URI` | `mongodb://localhost:27017/sysbiblio` | required | MongoDB URI (`spring.mongodb.uri`) |
-| `JWT_SECRET` | dev-only Base64 default (**set your own outside local**) | required | JWT HMAC secret, Base64, ≥256-bit decoded |
+| `JWT_SECRET` | DEV-ONLY Base64 default **only in the `local` profile** file (**set your own outside local**) | required | JWT HMAC secret, Base64, ≥256-bit decoded |
 | `JWT_EXPIRATION_MS` | `3600000` | optional | Token lifetime in ms |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | optional | Allowed frontend origins |
 | `OPENLIBRARY_BASE_URL` | `https://openlibrary.org` | optional | External ISBN lookup base URL |
@@ -108,6 +121,11 @@ $env:JWT_SECRET="<base64-secret>"
 
 Both require internet access and an authenticated token; upstream failures map to
 `502` and timeouts to `504`.
+
+> Desviación documentada: la búsqueda Google Books mantiene el cliente `WebClient`
+> con pipeline `Mono` de la spec, pero el controlador es WebMVC (no puede devolver
+> `Mono` sin stack reactivo), así que se hace `block()` en ese borde. Pasar a un
+> controlador WebFlux sería el upgrade para async real.
 
 ## Tests
 

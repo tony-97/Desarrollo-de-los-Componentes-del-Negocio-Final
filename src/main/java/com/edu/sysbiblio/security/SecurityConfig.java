@@ -62,8 +62,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/prestamos/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/prestamos/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
-                        // shortcut: non-/api paths stay open so unknown routes return the standardized 404 (foundation test), tighten when a non-/api surface exists
-                        .anyRequest().permitAll())
+                        .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

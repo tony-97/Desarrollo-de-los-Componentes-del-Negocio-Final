@@ -1,6 +1,8 @@
 package com.edu.sysbiblio.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,8 +22,15 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private record ErrorResponse(Instant timestamp, int status, String error, String message, String path,
-                                 Map<String, String> fieldErrors) {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    // Único builder del cuerpo de error: lo usan este advice y JwtAuthFilter
+    public record ErrorResponse(Instant timestamp, int status, String error, String message, String path,
+                                Map<String, String> fieldErrors) {
+        public static ErrorResponse of(HttpStatus status, String message, String path,
+                                       Map<String, String> fieldErrors) {
+            return new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(), message, path, fieldErrors);
+        }
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -80,18 +89,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleServerError(Exception ex, HttpServletRequest request) {
+        log.error("Error interno no controlado", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request, Map.of());
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest request,
                                                 Map<String, String> fieldErrors) {
-        ErrorResponse body = new ErrorResponse(
-                Instant.now(),
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                request.getRequestURI(),
-                fieldErrors);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status)
+                .body(ErrorResponse.of(status, message, request.getRequestURI(), fieldErrors));
     }
 }

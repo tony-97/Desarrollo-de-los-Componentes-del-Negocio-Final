@@ -202,9 +202,10 @@ class UsuarioTests {
         Usuario eliminado = usuarioRepository.findById(ana.getId()).orElseThrow();
         assertThat(eliminado.isActivo()).isFalse();
 
+        // La lista incluye a todos, tambien al recién desactivado
         mockMvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.length()").value(2));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -259,6 +260,31 @@ class UsuarioTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void listaYBuscarIncluyenInactivosPeroPorRolLosExcluye() throws Exception {
+        String token = tokenAdmin();
+        Usuario inactivo = crearPorApi(token, "Ina", "ina@uni.edu", "USUARIO", null);
+        inactivo.setActivo(false);
+        usuarioRepository.save(inactivo);
+
+        mockMvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].email").value(org.hamcrest.Matchers.hasItem("ina@uni.edu")));
+
+        mockMvc.perform(get("/api/usuarios/buscar").param("q", "ina@uni.edu")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].email").value("ina@uni.edu"))
+                .andExpect(jsonPath("$[0].activo").value(false));
+
+        mockMvc.perform(get("/api/usuarios/por-rol").param("rol", "USUARIO")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

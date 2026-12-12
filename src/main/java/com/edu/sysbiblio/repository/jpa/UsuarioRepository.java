@@ -26,7 +26,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query("SELECT u FROM Usuario u WHERE u.activo = true AND u.rol = :rol")
     List<Usuario> findActivosByRol(@Param("rol") Rol rol);
 
-    @Query("SELECT u FROM Usuario u WHERE u.activo = true AND ("
+    @Query("SELECT u FROM Usuario u WHERE ("
             + "LOWER(u.nombre) LIKE LOWER(CONCAT('%', :q, '%')) "
             + "OR LOWER(u.apellido) LIKE LOWER(CONCAT('%', :q, '%')) "
             + "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :q, '%')))")

@@ -7,5 +7,5 @@ public record LibroExternoResponse(
         String titulo,
         String fechaPublicacion,
         Integer numeroPaginas,
-        List<String> publishers) {
+        List<String> editores) {
 }

@@ -58,6 +58,12 @@ public class LibroService {
     public LibroResponse actualizar(Long id, LibroRequest request) {
         validarStock(request);
         Libro libro = buscarActivo(id);
+        // Invariante de stock: lo prestado (ACTIVO, incluye vencidos derivados) no se puede "desprestar" por PUT
+        long activos = prestamoRepository.countByLibroIdAndEstado(id, EstadoPrestamo.ACTIVO);
+        if (request.stockTotal() < activos
+                || request.stockDisponible() > request.stockTotal() - activos) {
+            throw new ConflictException("El stock indicado no respeta las copias prestadas");
+        }
         String isbn = request.isbn().trim();
         if (libroRepository.existsByIsbnAndIdNot(isbn, id)) {
             throw new ConflictException("Ya existe un libro con ese ISBN");

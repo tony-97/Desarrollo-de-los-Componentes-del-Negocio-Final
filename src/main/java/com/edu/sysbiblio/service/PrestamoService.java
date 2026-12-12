@@ -47,10 +47,14 @@ public class PrestamoService {
 
     public PrestamoResponse obtener(Long id, Authentication authentication) {
         Prestamo prestamo = buscar(id);
-        if (!esAdmin(authentication) && !prestamo.getUsuario().getEmail().equals(authentication.getName())) {
+        if (!esAdmin(authentication) && !esDelUsuario(prestamo, authentication)) {
             throw new AccessDeniedException("No puede ver préstamos de otro usuario");
         }
         return PrestamoMapper.toResponse(prestamo);
+    }
+
+    private boolean esDelUsuario(Prestamo prestamo, Authentication authentication) {
+        return prestamo.getUsuario().getEmail().equals(authentication.getName());
     }
 
     public List<PrestamoResponse> vencidos() {
@@ -132,7 +136,7 @@ public class PrestamoService {
         return PrestamoMapper.toResponse(guardado);
     }
 
-    // PUT solo toca fechas/observaciones: usuario/libro/estado se cambian creando, devolviendo o borrando (así el stock nunca queda inconsistente)
+    // PUT toca fechas/observaciones y puede reasignar usuario/libro (null = no cambia), moviendo stock solo si no está DEVUELTO; sin entrada de historial
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public PrestamoResponse actualizar(Long id, ActualizarPrestamoRequest request) {
         Prestamo prestamo = buscar(id);
@@ -143,6 +147,50 @@ public class PrestamoService {
         if (fechaLimite.isBefore(fechaPrestamo)) {
             throw new IllegalArgumentException("fechaLimite no puede ser anterior a fechaPrestamo");
         }
+
+        boolean devuelto = prestamo.getEstado() == EstadoPrestamo.DEVUELTO;
+        boolean cambiaLibro = request.libroId() != null && !request.libroId().equals(prestamo.getLibro().getId());
+        boolean cambiaUsuario = request.usuarioId() != null && !request.usuarioId().equals(prestamo.getUsuario().getId());
+        Libro nuevoLibro = prestamo.getLibro();
+        Usuario nuevoUsuario = prestamo.getUsuario();
+
+        if (cambiaLibro) {
+            nuevoLibro = libroRepository.findById(request.libroId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+            if (!devuelto && !nuevoLibro.isActivo()) {
+                throw new ConflictException("El libro destino no está activo");
+            }
+        }
+        if (cambiaUsuario) {
+            nuevoUsuario = buscarUsuario(request.usuarioId());
+        }
+
+        if (!devuelto && (cambiaLibro || cambiaUsuario)) {
+            if (cambiaUsuario
+                    && prestamoRepository.countByUsuarioIdAndEstado(nuevoUsuario.getId(), EstadoPrestamo.ACTIVO) >= 3) {
+                throw new ConflictException("El usuario ya tiene 3 préstamos activos");
+            }
+            if (prestamoRepository.existsByUsuarioIdAndLibroIdAndEstado(
+                    nuevoUsuario.getId(), nuevoLibro.getId(), EstadoPrestamo.ACTIVO)) {
+                throw new ConflictException("El usuario ya tiene un préstamo activo de este libro");
+            }
+            if (cambiaLibro) {
+                if (nuevoLibro.getStockDisponible() <= 0) {
+                    throw new ConflictException("El libro destino no tiene stock disponible");
+                }
+                Libro viejoLibro = prestamo.getLibro();
+                viejoLibro.setStockDisponible(Math.min(viejoLibro.getStockTotal(), viejoLibro.getStockDisponible() + 1));
+                libroRepository.saveAndFlush(viejoLibro);
+                nuevoLibro.setStockDisponible(nuevoLibro.getStockDisponible() - 1);
+                libroRepository.saveAndFlush(nuevoLibro);
+            }
+            prestamo.setUsuario(nuevoUsuario);
+            prestamo.setLibro(nuevoLibro);
+        } else if (devuelto) {
+            prestamo.setUsuario(nuevoUsuario);
+            prestamo.setLibro(nuevoLibro);
+        }
+
         prestamo.setFechaPrestamo(fechaPrestamo);
         prestamo.setFechaLimite(fechaLimite);
         if (request.observaciones() != null) {

@@ -1,0 +1,19 @@
+meta {
+  name: Buscar usuarios
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/usuarios/buscar
+  body: none
+  auth: bearer
+}
+
+query {
+  q: ana
+}
+
+auth:bearer {
+  token: {{token}}
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Libros disponibles por categoria
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/libros/disponibles
+  body: none
+  auth: bearer
+}
+
+query {
+  categoria: Literatura
+}
+
+auth:bearer {
+  token: {{token}}
+}

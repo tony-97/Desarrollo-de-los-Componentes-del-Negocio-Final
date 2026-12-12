@@ -1,0 +1,15 @@
+meta {
+  name: Eliminar usuario (soft delete)
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/usuarios/3
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

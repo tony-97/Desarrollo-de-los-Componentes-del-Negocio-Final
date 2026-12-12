@@ -1,0 +1,25 @@
+meta {
+  name: Crear prestamo (ADMIN)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/prestamos
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+{
+  "usuarioId": 2,
+  "libroId": 4,
+  "fechaPrestamo": "2026-12-11T09:00:00",
+  "fechaLimite": "2026-12-25T09:00:00",
+  "observaciones": "Prestamo de ejemplo desde Bruno"
+}
+}

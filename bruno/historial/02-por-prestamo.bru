@@ -1,0 +1,15 @@
+meta {
+  name: Historial por prestamo
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/historial/prestamo/1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

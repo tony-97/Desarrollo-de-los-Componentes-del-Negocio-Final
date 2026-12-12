@@ -1,0 +1,28 @@
+meta {
+  name: Crear libro
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/libros
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+{
+  "isbn": "9780596518386",
+  "titulo": "Libro de ejemplo Bruno",
+  "autor": "Autor Bruno",
+  "editorial": "Editorial Bruno",
+  "anioPublicacion": 2024,
+  "categoria": "Informatica",
+  "stockTotal": 3,
+  "stockDisponible": 3
+}
+}

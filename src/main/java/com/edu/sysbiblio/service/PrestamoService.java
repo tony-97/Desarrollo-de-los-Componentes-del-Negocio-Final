@@ -64,7 +64,9 @@ public class PrestamoService {
     }
 
     public List<PrestamoResponse> porUsuario(Long usuarioId) {
-        buscarUsuario(usuarioId);
+        if (!usuarioRepository.existsById(usuarioId)) {
+            throw new ResourceNotFoundException("Usuario no encontrado");
+        }
         return prestamoRepository.findByUsuarioIdOrderByFechaPrestamoDesc(usuarioId).stream()
                 .map(PrestamoMapper::toResponse).toList();
     }
@@ -83,24 +85,13 @@ public class PrestamoService {
         Libro libro = libroRepository.findByIdAndActivoTrue(request.libroId())
                 .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
 
-        if (libro.getStockDisponible() <= 0) {
-            throw new ConflictException("El libro no tiene stock disponible");
-        }
-        if (prestamoRepository.countByUsuarioIdAndEstado(usuario.getId(), EstadoPrestamo.ACTIVO) >= 3) {
-            throw new ConflictException("El usuario ya tiene 3 préstamos activos");
-        }
-        if (prestamoRepository.existsByUsuarioIdAndLibroIdAndEstado(
-                usuario.getId(), libro.getId(), EstadoPrestamo.ACTIVO)) {
-            throw new ConflictException("El usuario ya tiene un préstamo activo de este libro");
-        }
+        validarStockYReglas(usuario.getId(), libro, true, true);
 
         LocalDateTime fechaPrestamo = request.fechaPrestamo() != null
                 ? request.fechaPrestamo() : LocalDateTime.now();
         LocalDateTime fechaLimite = request.fechaLimite() != null
                 ? request.fechaLimite() : fechaPrestamo.plusDays(14);
-        if (fechaLimite.isBefore(fechaPrestamo)) {
-            throw new IllegalArgumentException("fechaLimite no puede ser anterior a fechaPrestamo");
-        }
+        validarFechas(fechaPrestamo, fechaLimite);
 
         libro.setStockDisponible(libro.getStockDisponible() - 1);
         libroRepository.saveAndFlush(libro);
@@ -114,7 +105,7 @@ public class PrestamoService {
         prestamo.setObservaciones(request.observaciones());
         Prestamo guardado = prestamoRepository.saveAndFlush(prestamo);
 
-        historialRepository.save(snapshot(guardado, TipoEvento.PRESTAMO_CREADO));
+        historialRepository.save(HistorialPrestamo.desde(guardado, TipoEvento.PRESTAMO_CREADO));
         return PrestamoMapper.toResponse(guardado);
     }
 
@@ -132,7 +123,7 @@ public class PrestamoService {
         libro.setStockDisponible(libro.getStockDisponible() + 1);
         libroRepository.saveAndFlush(libro);
 
-        historialRepository.save(snapshot(guardado, TipoEvento.DEVOLUCION_REGISTRADA));
+        historialRepository.save(HistorialPrestamo.desde(guardado, TipoEvento.DEVOLUCION_REGISTRADA));
         return PrestamoMapper.toResponse(guardado);
     }
 
@@ -144,9 +135,7 @@ public class PrestamoService {
                 ? request.fechaPrestamo() : prestamo.getFechaPrestamo();
         LocalDateTime fechaLimite = request.fechaLimite() != null
                 ? request.fechaLimite() : prestamo.getFechaLimite();
-        if (fechaLimite.isBefore(fechaPrestamo)) {
-            throw new IllegalArgumentException("fechaLimite no puede ser anterior a fechaPrestamo");
-        }
+        validarFechas(fechaPrestamo, fechaLimite);
 
         boolean devuelto = prestamo.getEstado() == EstadoPrestamo.DEVUELTO;
         boolean cambiaLibro = request.libroId() != null && !request.libroId().equals(prestamo.getLibro().getId());
@@ -166,18 +155,8 @@ public class PrestamoService {
         }
 
         if (!devuelto && (cambiaLibro || cambiaUsuario)) {
-            if (cambiaUsuario
-                    && prestamoRepository.countByUsuarioIdAndEstado(nuevoUsuario.getId(), EstadoPrestamo.ACTIVO) >= 3) {
-                throw new ConflictException("El usuario ya tiene 3 préstamos activos");
-            }
-            if (prestamoRepository.existsByUsuarioIdAndLibroIdAndEstado(
-                    nuevoUsuario.getId(), nuevoLibro.getId(), EstadoPrestamo.ACTIVO)) {
-                throw new ConflictException("El usuario ya tiene un préstamo activo de este libro");
-            }
+            validarStockYReglas(nuevoUsuario.getId(), nuevoLibro, cambiaUsuario, cambiaLibro);
             if (cambiaLibro) {
-                if (nuevoLibro.getStockDisponible() <= 0) {
-                    throw new ConflictException("El libro destino no tiene stock disponible");
-                }
                 Libro viejoLibro = prestamo.getLibro();
                 viejoLibro.setStockDisponible(Math.min(viejoLibro.getStockTotal(), viejoLibro.getStockDisponible() + 1));
                 libroRepository.saveAndFlush(viejoLibro);
@@ -202,7 +181,7 @@ public class PrestamoService {
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public void eliminar(Long id) {
         Prestamo prestamo = buscar(id);
-        HistorialPrestamo historial = snapshot(prestamo, TipoEvento.PRESTAMO_ELIMINADO);
+        HistorialPrestamo historial = HistorialPrestamo.desde(prestamo, TipoEvento.PRESTAMO_ELIMINADO);
         boolean noDevuelto = prestamo.getEstado() != EstadoPrestamo.DEVUELTO;
         Libro libro = prestamo.getLibro();
 
@@ -235,18 +214,22 @@ public class PrestamoService {
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
-    private HistorialPrestamo snapshot(Prestamo prestamo, TipoEvento tipoEvento) {
-        HistorialPrestamo historial = new HistorialPrestamo();
-        historial.setPrestamoId(prestamo.getId());
-        historial.setTipoEvento(tipoEvento);
-        historial.setUsuarioId(prestamo.getUsuario().getId());
-        historial.setUsuarioNombre(prestamo.getUsuario().getNombre() + " " + prestamo.getUsuario().getApellido());
-        historial.setUsuarioEmail(prestamo.getUsuario().getEmail());
-        historial.setLibroId(prestamo.getLibro().getId());
-        historial.setLibroTitulo(prestamo.getLibro().getTitulo());
-        historial.setLibroIsbn(prestamo.getLibro().getIsbn());
-        historial.setFechaEvento(LocalDateTime.now());
-        historial.setObservaciones(prestamo.getObservaciones());
-        return historial;
+    private void validarFechas(LocalDateTime fechaPrestamo, LocalDateTime fechaLimite) {
+        if (fechaLimite.isBefore(fechaPrestamo)) {
+            throw new IllegalArgumentException("fechaLimite no puede ser anterior a fechaPrestamo");
+        }
+    }
+
+    private void validarStockYReglas(Long usuarioId, Libro libro, boolean validarTope, boolean validarStock) {
+        if (validarStock && libro.getStockDisponible() <= 0) {
+            throw new ConflictException("El libro no tiene stock disponible");
+        }
+        if (validarTope && prestamoRepository.countByUsuarioIdAndEstado(usuarioId, EstadoPrestamo.ACTIVO) >= 3) {
+            throw new ConflictException("El usuario ya tiene 3 préstamos activos");
+        }
+        if (prestamoRepository.existsByUsuarioIdAndLibroIdAndEstado(
+                usuarioId, libro.getId(), EstadoPrestamo.ACTIVO)) {
+            throw new ConflictException("El usuario ya tiene un préstamo activo de este libro");
+        }
     }
 }

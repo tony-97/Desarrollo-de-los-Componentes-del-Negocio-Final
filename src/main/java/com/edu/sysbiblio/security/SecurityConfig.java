@@ -22,6 +22,11 @@ import java.util.List;
 @Configuration
 public class SecurityConfig {
 
+    static final String[] PUBLIC_PATHS = {
+            "/api/auth/register", "/api/auth/login",
+            "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error"
+    };
+
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
@@ -47,8 +52,7 @@ public class SecurityConfig {
                                 JwtAuthFilter.escribirJson(response, request, objectMapper,
                                         HttpStatus.FORBIDDEN, "Acceso denegado")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                        .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/libros/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/libros/**").hasRole("ADMIN")

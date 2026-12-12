@@ -107,7 +107,8 @@ public class LibroController {
             @ApiResponse(responseCode = "204", description = "Libro eliminado lógicamente"),
             @ApiResponse(responseCode = "401", description = "Token ausente, inválido o revocado"),
             @ApiResponse(responseCode = "403", description = "Solo ADMIN puede eliminar libros"),
-            @ApiResponse(responseCode = "404", description = "Libro no encontrado o inactivo")
+            @ApiResponse(responseCode = "404", description = "Libro no encontrado o inactivo"),
+            @ApiResponse(responseCode = "409", description = "El libro tiene préstamos activos")
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {

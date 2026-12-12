@@ -141,6 +141,20 @@ Requires the Docker stack running (`docker compose up -d`).
 MySQL `Prestamo` insert and the `Libro` stock decrement are both rolled back — proving
 the transactional audit flow (Mongo write last, MySQL transaction rolls back on failure).
 
+To verify the rollback **live** against Docker:
+
+```powershell
+# 1. Stop MongoDB while the app is running
+docker compose stop mongodb
+
+# 2. Attempt to create a loan (returns HTTP 500)
+#    Verify via GET /api/prestamos and GET /api/libros/{id} that neither the loan
+#    nor the stock decrement persisted in MySQL.
+
+# 3. Restore MongoDB
+docker compose start mongodb
+```
+
 ## Shutdown
 
 ```powershell

@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
         mongoTemplateRef = "mongoTemplate")
 public class DataMongoConfig {
 
-    // shortcut: explicit ensureIndex because auto-index-creation is off by default; TTL removes revoked tokens at expiry
+    // shortcut: explicit ensureIndex because auto-index-creation is off by default, upgrade to Mongock/migrations when index count grows
     // ContextRefreshedEvent (not ApplicationRunner) so indexes are ensured in @SpringBootTest contexts too
     @Bean
     public ApplicationListener<ContextRefreshedEvent> tokenRevocadoIndexes(MongoTemplate mongoTemplate) {

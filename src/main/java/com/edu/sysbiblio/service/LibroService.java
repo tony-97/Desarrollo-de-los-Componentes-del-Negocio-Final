@@ -62,7 +62,7 @@ public class LibroService {
         long activos = prestamoRepository.countByLibroIdAndEstado(id, EstadoPrestamo.ACTIVO);
         if (request.stockTotal() < activos
                 || request.stockDisponible() > request.stockTotal() - activos) {
-            throw new ConflictException("El stock indicado no respeta las copias prestadas");
+            throw new ConflictException("El stock indicado no respeta los libros prestados");
         }
         String isbn = request.isbn().trim();
         if (libroRepository.existsByIsbnAndIdNot(isbn, id)) {
@@ -74,8 +74,7 @@ public class LibroService {
 
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public void eliminar(Long id) {
-        if (prestamoRepository.existsByLibroIdAndEstadoIn(id,
-                List.of(EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO))) {
+        if (prestamoRepository.existsByLibroIdAndEstado(id, EstadoPrestamo.ACTIVO)) {
             throw new ConflictException("No se puede eliminar un libro con préstamos activos");
         }
         Libro libro = buscarActivo(id);

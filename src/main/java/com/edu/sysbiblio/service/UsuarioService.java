@@ -107,6 +107,10 @@ public class UsuarioService {
             usuario.setRol(request.rol());
         }
         if (request.activo() != null) {
+            if (!request.activo() && usuario.isActivo()
+                    && prestamoRepository.existsByUsuarioIdAndEstado(id, EstadoPrestamo.ACTIVO)) {
+                throw new ConflictException("No se puede desactivar un usuario con préstamos activos");
+            }
             usuario.setActivo(request.activo());
         }
         return UsuarioMapper.toResponse(usuarioRepository.save(usuario));
@@ -114,8 +118,7 @@ public class UsuarioService {
 
     @Transactional(transactionManager = "mysqlTransactionManager", rollbackFor = Exception.class)
     public void eliminar(Long id) {
-        if (prestamoRepository.existsByUsuarioIdAndEstadoIn(id,
-                List.of(EstadoPrestamo.ACTIVO, EstadoPrestamo.VENCIDO))) {
+        if (prestamoRepository.existsByUsuarioIdAndEstado(id, EstadoPrestamo.ACTIVO)) {
             throw new ConflictException("No se puede eliminar un usuario con préstamos activos");
         }
         Usuario usuario = buscar(id);

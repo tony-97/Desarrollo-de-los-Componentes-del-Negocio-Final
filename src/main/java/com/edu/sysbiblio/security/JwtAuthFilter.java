@@ -16,6 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
@@ -80,10 +81,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+
     static boolean esPublica(String path) {
-        return "/api/auth/register".equals(path) || "/api/auth/login".equals(path)
-                || path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui")
-                || "/swagger-ui.html".equals(path) || "/error".equals(path);
+        for (String pattern : SecurityConfig.PUBLIC_PATHS) {
+            if (PATH_MATCHER.match(pattern, path)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static void escribirJson(HttpServletResponse response, HttpServletRequest request, ObjectMapper mapper,

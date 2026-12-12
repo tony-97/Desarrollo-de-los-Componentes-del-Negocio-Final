@@ -21,8 +21,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsByCodigoUniversitarioAndIdNot(String codigoUniversitario, Long id);
 
-    List<Usuario> findByActivoTrue();
-
     @Query("SELECT u FROM Usuario u WHERE u.activo = true AND u.rol = :rol")
     List<Usuario> findActivosByRol(@Param("rol") Rol rol);
 

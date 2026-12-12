@@ -596,6 +596,44 @@ class PrestamoTests {
         assertEquals(3, libroRepository.findById(l1.getId()).orElseThrow().getStockDisponible());
     }
 
+    @Test
+    void putDesactivarUsuarioConPrestamoActivoDevuelve409() throws Exception {
+        Usuario admin = guardarUsuario("admin@uni.edu", Rol.ADMIN);
+        Usuario ana = guardarUsuario("ana@uni.edu", Rol.USUARIO);
+        Libro libro = guardarLibro("9780000000081", "Libro Activo", 2, 2);
+        String adminToken = login(admin);
+
+        crearPrestamo(adminToken, ana, libro);
+
+        mockMvc.perform(put("/api/usuarios/" + ana.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"activo\":false}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void porUsuarioDevuelveHistorialDeUsuarioDesactivado() throws Exception {
+        Usuario admin = guardarUsuario("admin@uni.edu", Rol.ADMIN);
+        Usuario ana = guardarUsuario("ana@uni.edu", Rol.USUARIO);
+        Libro libro = guardarLibro("9780000000082", "Libro Historial", 2, 2);
+        String adminToken = login(admin);
+
+        Prestamo prestamo = crearPrestamo(adminToken, ana, libro);
+        mockMvc.perform(patch("/api/prestamos/" + prestamo.getId() + "/devolver")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/usuarios/" + ana.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/prestamos/usuario/" + ana.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(prestamo.getId()));
+    }
+
     private Prestamo crearPrestamo(String adminToken, Usuario prestatario, Libro libro) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/prestamos")
                         .header("Authorization", "Bearer " + adminToken)

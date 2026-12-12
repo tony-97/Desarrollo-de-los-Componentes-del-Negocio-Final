@@ -1,5 +1,6 @@
 package com.edu.sysbiblio.model.mongo;
 
+import com.edu.sysbiblio.model.jpa.Prestamo;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -33,4 +34,19 @@ public class HistorialPrestamo {
     private LocalDateTime fechaEvento;
 
     private String observaciones;
+
+    public static HistorialPrestamo desde(Prestamo prestamo, TipoEvento tipoEvento) {
+        HistorialPrestamo historial = new HistorialPrestamo();
+        historial.setPrestamoId(prestamo.getId());
+        historial.setTipoEvento(tipoEvento);
+        historial.setUsuarioId(prestamo.getUsuario().getId());
+        historial.setUsuarioNombre(prestamo.getUsuario().getNombre() + " " + prestamo.getUsuario().getApellido());
+        historial.setUsuarioEmail(prestamo.getUsuario().getEmail());
+        historial.setLibroId(prestamo.getLibro().getId());
+        historial.setLibroTitulo(prestamo.getLibro().getTitulo());
+        historial.setLibroIsbn(prestamo.getLibro().getIsbn());
+        historial.setFechaEvento(LocalDateTime.now());
+        historial.setObservaciones(prestamo.getObservaciones());
+        return historial;
+    }
 }

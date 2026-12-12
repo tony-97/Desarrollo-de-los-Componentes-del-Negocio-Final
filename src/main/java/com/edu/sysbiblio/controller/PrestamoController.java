@@ -124,7 +124,8 @@ public class PrestamoController {
             @ApiResponse(responseCode = "400", description = "Datos inválidos o fechas inconsistentes"),
             @ApiResponse(responseCode = "401", description = "Token ausente, inválido o revocado"),
             @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN"),
-            @ApiResponse(responseCode = "404", description = "Préstamo no encontrado")
+            @ApiResponse(responseCode = "404", description = "Préstamo no encontrado"),
+            @ApiResponse(responseCode = "409", description = "Conflicto de stock, tope de préstamos o duplicado activo")
     })
     @PutMapping("/{id}")
     public ResponseEntity<PrestamoResponse> actualizar(@PathVariable Long id,

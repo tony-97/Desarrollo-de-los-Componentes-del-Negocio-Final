@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 
 public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
@@ -18,9 +17,9 @@ public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
 
     boolean existsByUsuarioIdAndLibroIdAndEstado(Long usuarioId, Long libroId, EstadoPrestamo estado);
 
-    boolean existsByLibroIdAndEstadoIn(Long libroId, Collection<EstadoPrestamo> estados);
+    boolean existsByLibroIdAndEstado(Long libroId, EstadoPrestamo estado);
 
-    boolean existsByUsuarioIdAndEstadoIn(Long usuarioId, Collection<EstadoPrestamo> estados);
+    boolean existsByUsuarioIdAndEstado(Long usuarioId, EstadoPrestamo estado);
 
     // VENCIDO nunca se persiste: vencido = ACTIVO con fechaLimite pasada
     @Query("SELECT p FROM Prestamo p WHERE p.estado = 'ACTIVO' AND p.fechaLimite < :fecha")

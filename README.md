@@ -1,100 +1,89 @@
-# SysBiblio — University Library Management API
+# SysBiblio — API de Gestión de Biblioteca Universitaria
 
-Spring Boot 4.1.1 REST API (Java 21) with a hybrid persistence model: **MySQL 8** for
-`Usuario`, `Libro`, and `Prestamo`, and **MongoDB 7** for the `Historial de Prestamo`
-audit trail and revoked JWT tokens. Authentication is stateless JWT with `ADMIN` /
-`USUARIO` roles.
+API RESTful desarrollada con **Spring Boot 4.1.1** y **Java 21** con un modelo de persistencia híbrida: **MySQL 8** para las entidades `Usuario`, `Libro` y `Prestamo`, y **MongoDB 7** para el registro de auditoría (`Historial de Prestamo`) y los tokens JWT revocados. La autenticación se gestiona mediante **JWT sin estado (_stateless_)** con control de acceso basado en los roles `ADMIN` y `USUARIO`.
 
-## Prerequisites
+## Repositorio del proyecto
 
-- Java 21
-- Docker (Docker Desktop on Windows)
-- No Maven install needed: use the included wrapper (`.\mvnw.cmd` on Windows)
+Código fuente del proyecto:
 
-## Quick start (local profile)
+https://github.com/tony-97/Desarrollo-de-los-Componentes-del-Negocio-Final
 
-```powershell
-# 1. Start MySQL (:3306) and MongoDB (:27017)
-docker compose up -d
+## Requisitos previos
 
-# 2. Load the seed script (creates schema + sample data in the `sysbiblio` database)
-cmd /c "docker exec -i sysbiblio-mysql mysql -uroot -prootpassword < seed.sql"
+Antes de ejecutar el proyecto, asegúrate de contar con:
 
-# 3. Run the app with the explicit `local` profile (port 8080)
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
-# (equivalent: $env:SPRING_PROFILES_ACTIVE="local" before running)
+- **Java 21**
+- **Docker** (Docker Desktop en Windows)
+- **Git** (para clonar el repositorio)
+
+No es necesario instalar Maven manualmente: el proyecto incluye el wrapper (`.\mvnw.cmd` en Windows).
+
+## 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/tony-97/Desarrollo-de-los-Componentes-del-Negocio-Final.git
+cd Desarrollo-de-los-Componentes-del-Negocio-Final
 ```
 
-Sin perfil explícito la app **no arranca** a propósito: no hay `spring.profiles.default`
-ni secreto JWT por defecto en la configuración base (`app.jwt.secret=${JWT_SECRET}` sin
-default, fail-fast). El perfil `local` aporta un secreto **DEV-ONLY** y defaults de
-Docker local (incl. password de BD local); cualquier despliegue real debe definir
-`JWT_SECRET` por entorno y usar el perfil `cloud`.
+## 2. Inicio rápido (perfil `local`)
 
-Notes on the seed:
+```powershell
+# 1. Levantar MySQL (:3306) y MongoDB (:27017)
+docker compose up -d
 
-- `seed.sql` is **self-contained**: it creates the `sysbiblio` database if needed and
-  the `usuarios`, `libros`, and `prestamos` tables exactly as Hibernate generates them,
-  then inserts sample data. It **drops and recreates** those three tables, so running it
-  again wipes existing loans/books/users in that database.
-- Docker Compose does **not** auto-run `seed.sql` (it is not mounted into
-  `docker-entrypoint-initdb.d`), so the manual `docker exec` step above is required.
-  If you ever mount it as an initdb script yourself, remember initdb scripts only run
-  on first initialization of an empty volume — after changing the script you must run
-  `docker compose down -v` (which deletes the MySQL/Mongo volumes) before `up -d`.
-- Order does not matter: the app uses `ddl-auto=update`, so booting against an empty
-  database creates the tables, and booting against the seeded database leaves the data
-  untouched.
+# 2. Cargar el script semilla (crea el esquema y datos de prueba en la base de datos `sysbiblio`)
+cmd /c "docker exec -i sysbiblio-mysql mysql -uroot -prootpassword < seed.sql"
 
-## Seeded credentials
+# 3. Ejecutar la aplicación indicando explícitamente el perfil `local` (puerto 8080)
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+# (equivalente: definir $env:SPRING_PROFILES_ACTIVE="local" antes de ejecutar)
+```
 
-| Email | Password | Rol |
-|---|---|---|
-| `admin@uni.edu` | `Admin123*` | `ADMIN` |
+Sin un perfil explícito la aplicación **no arranca** a propósito: no hay `spring.profiles.default` ni secreto JWT por defecto en la configuración base (`app.jwt.secret=${JWT_SECRET}` sin valor predeterminado, enfoque _fail-fast_). El perfil `local` aporta un secreto **solo para desarrollo (DEV-ONLY)** y valores predeterminados de Docker local (incluida la contraseña de la base de datos local); cualquier despliegue real debe definir `JWT_SECRET` por variables de entorno y usar el perfil `cloud`.
+
+### Notas sobre el script `seed.sql`
+
+- `seed.sql` es **autocontenido**: crea la base de datos `sysbiblio` si no existe y las tablas `usuarios`, `libros` y `prestamos` exactamente como las genera Hibernate, para luego insertar los datos de prueba. El script **elimina y recrea** esas tres tablas, por lo que volver a ejecutarlo borrará los préstamos, libros y usuarios existentes en esa base de datos.
+- Docker Compose **no** ejecuta `seed.sql` automáticamente (no está montado en `docker-entrypoint-initdb.d`), así que el paso manual con `docker exec` es obligatorio. Si decides montarlo como script de inicialización, recuerda que `initdb` solo corre la primera vez sobre un volumen vacío: tras modificar el script deberás ejecutar `docker compose down -v` (lo que elimina los volúmenes de MySQL y MongoDB) antes de `docker compose up -d`.
+- El orden no afecta el funcionamiento: la aplicación utiliza `ddl-auto=update`, por lo que al iniciar contra una base de datos vacía crea las tablas, y al iniciar contra la base de datos ya poblada conserva los datos intactos.
+
+## 3. Credenciales precargadas
+
+| Correo               | Contraseña    | Rol       |
+| -------------------- | ------------- | --------- |
+| `admin@uni.edu`      | `Admin123*`   | `ADMIN`   |
 | `ana.garcia@uni.edu` | `Usuario123*` | `USUARIO` |
 | `luis.perez@uni.edu` | `Usuario123*` | `USUARIO` |
 
-> ⚠️ **Solo local/grading**: la cuenta `admin@uni.edu` / `Admin123*` (y el resto de
-> credenciales sembradas) es para evaluación local. Cámbiela —o elimínela— antes de
-> cualquier despliegue real.
+Los datos iniciales incluyen **5 libros** (con distinta `categoria` y `stock`) y **3 préstamos** (2 en estado `ACTIVO` con el stock ya descontado y 1 en estado `DEVUELTO`). Las contraseñas se almacenan como hashes BCrypt reales.
 
-Seed data: 5 libros (varied `categoria`/`stock`), 3 prestamos (2 `ACTIVO` with stock
-already decremented, 1 `DEVUELTO`). Passwords are stored as real BCrypt hashes.
-
-Verify login:
+Para verificar el inicio de sesión en PowerShell:
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/login `
   -ContentType "application/json" -Body '{"email":"admin@uni.edu","password":"Admin123*"}'
 ```
 
-## Profiles and environment variables
+## 4. Perfiles y variables de entorno
 
-There is intentionally **no default profile**: boot must select one explicitly —
-`local` (exact flag above, or `SPRING_PROFILES_ACTIVE=local`) for Docker development,
-or `cloud` for deployment. The `cloud` profile
-(`application-cloud.properties`) has **no defaults** for the database/JWT values — they
-must be supplied via environment variables (see `.env.example`); the base
-`application.properties` likewise fails fast without `JWT_SECRET`.
+De forma intencional **no existe un perfil por defecto**: al iniciar la aplicación debes seleccionar uno explícitamente —`local` (con el parámetro mostrado arriba o `SPRING_PROFILES_ACTIVE=local`) para desarrollo con Docker, o `cloud` para despliegue en la nube. El perfil `cloud` (`application-cloud.properties`) **no define valores predeterminados** para la base de datos ni para JWT: todos deben proporcionarse mediante variables de entorno (consulta `.env.example`). Asimismo, `application.properties` falla de inmediato si falta `JWT_SECRET`.
 
-| Variable | Local default | Cloud | Used for |
-|---|---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3306/sysbiblio` | required | MySQL JDBC URL (`spring.datasource.url`) |
-| `DB_USERNAME` | `sysbiblio` | required | MySQL user |
-| `DB_PASSWORD` | `sysbiblio` | required | MySQL password |
-| `MONGO_URI` | `mongodb://localhost:27017/sysbiblio` | required | MongoDB URI (`spring.mongodb.uri`) |
-| `JWT_SECRET` | DEV-ONLY Base64 default **only in the `local` profile** file (**set your own outside local**) | required | JWT HMAC secret, Base64, ≥256-bit decoded |
-| `JWT_EXPIRATION_MS` | `3600000` | optional | Token lifetime in ms |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | optional | Allowed frontend origins |
-| `OPENLIBRARY_BASE_URL` | `https://openlibrary.org` | optional | External ISBN lookup base URL |
-| `GOOGLEBOOKS_BASE_URL` | `https://www.googleapis.com/books/v1` | optional | External search base URL |
-| `EXTERNAL_CONNECT_TIMEOUT_MS` / `EXTERNAL_READ_TIMEOUT_MS` | `5000` / `5000` | optional | External API timeouts |
+| Variable                                                   | Valor local por defecto                                                                                  | Cloud     | Uso                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------- |
+| `DB_URL`                                                   | `jdbc:mysql://localhost:3306/sysbiblio`                                                                  | Requerida | URL JDBC de MySQL (`spring.datasource.url`)                   |
+| `DB_USERNAME`                                              | `sysbiblio`                                                                                              | Requerida | Usuario de MySQL                                              |
+| `DB_PASSWORD`                                              | `sysbiblio`                                                                                              | Requerida | Contraseña de MySQL                                           |
+| `MONGO_URI`                                                | `mongodb://localhost:27017/sysbiblio`                                                                    | Requerida | URI de conexión a MongoDB (`spring.mongodb.uri`)              |
+| `JWT_SECRET`                                               | Secreto Base64 DEV-ONLY **solo en el archivo del perfil `local`** (**define uno propio fuera de local**) | Requerida | Clave HMAC para JWT en Base64 (≥256 bits decodificados)       |
+| `JWT_EXPIRATION_MS`                                        | `3600000`                                                                                                | Opcional  | Tiempo de vida del token en milisegundos                      |
+| `CORS_ALLOWED_ORIGINS`                                     | `http://localhost:3000,http://localhost:5173`                                                            | Opcional  | Orígenes permitidos para CORS                                 |
+| `OPENLIBRARY_BASE_URL`                                     | `https://openlibrary.org`                                                                                | Opcional  | URL base para consultas externas por ISBN                     |
+| `GOOGLEBOOKS_BASE_URL`                                     | `https://www.googleapis.com/books/v1`                                                                    | Opcional  | URL base para búsquedas externas de libros                    |
+| `EXTERNAL_CONNECT_TIMEOUT_MS` / `EXTERNAL_READ_TIMEOUT_MS` | `5000` / `5000`                                                                                          | Opcional  | Tiempos máximos de conexión y lectura para APIs externas (ms) |
 
-Docker Compose variables (defaults in `.env.example`): `MYSQL_DATABASE=sysbiblio`,
-`MYSQL_USER=sysbiblio`, `MYSQL_PASSWORD=sysbiblio`, `MYSQL_ROOT_PASSWORD=rootpassword`,
-`MYSQL_PORT=3306`, `MONGO_DATABASE=sysbiblio`, `MONGO_PORT=27017`.
+Variables de Docker Compose (valores por defecto en `.env.example`): `MYSQL_DATABASE=sysbiblio`, `MYSQL_USER=sysbiblio`, `MYSQL_PASSWORD=sysbiblio`, `MYSQL_ROOT_PASSWORD=rootpassword`, `MYSQL_PORT=3306`, `MONGO_DATABASE=sysbiblio`, `MONGO_PORT=27017`.
 
-Run with the cloud profile (PowerShell):
+### Ejecutar con el perfil `cloud` (PowerShell)
 
 ```powershell
 $env:DB_URL="jdbc:mysql://<cloud-host>:3306/<database>"
@@ -105,59 +94,59 @@ $env:JWT_SECRET="<base64-secret>"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=cloud"
 ```
 
-## API documentation and Bruno collection
+## 5. Documentación de la API y colección de Bruno
 
-- Swagger UI: <http://localhost:8080/swagger-ui.html> (OpenAPI JSON at `/v3/api-docs`;
-  authorize with the Bearer token from login)
-- Bruno: open the `bruno/` folder as a collection (**Open Collection**), select the
-  **Local** environment, run `auth/02-login` with the admin credentials, then paste the
-  returned `token` into the `token` variable of `environments/Local.bru`. Requests are
-  grouped by resource: `auth`, `usuarios`, `libros`, `externos`, `prestamos`, `historial`.
+- **Swagger UI:** http://localhost:8080/swagger-ui.html (especificación OpenAPI JSON en `/v3/api-docs`; autoriza las peticiones usando el token Bearer devuelto por el endpoint de login).
+- **Bruno:** abre la carpeta `bruno/` como colección (**Open Collection**), selecciona el entorno **Local**, ejecuta `auth/02-login` con las credenciales de administrador y pega el `token` obtenido en la variable `token` del archivo `environments/Local.bru`. Las solicitudes están organizadas por recurso: `auth`, `usuarios`, `libros`, `externos`, `prestamos` e `historial`.
 
-## External book APIs
+## 6. APIs externas de libros
 
-- `GET /api/libros/externos/isbn/{isbn}` — Open Library lookup by ISBN (synchronous, `RestTemplate`)
-- `GET /api/libros/externos/buscar?q=...` — Google Books search by title/author (asynchronous, `WebClient`)
+- `GET /api/libros/externos/isbn/{isbn}` — Consulta en Open Library por ISBN (consumo síncrono con `RestTemplate`).
+- `GET /api/libros/externos/buscar?q=...` — Búsqueda en Google Books por título o autor (consumo asíncrono con `WebClient`).
 
-Both require internet access and an authenticated token; upstream failures map to
-`502` and timeouts to `504`.
+Ambos endpoints requieren conexión a internet y un token autenticado. Los errores del servicio externo se mapean a `502` y los tiempos de espera agotados (_timeouts_) a `504`.
 
-> Desviación documentada: la búsqueda Google Books mantiene el cliente `WebClient`
-> con pipeline `Mono` de la spec, pero el controlador es WebMVC (no puede devolver
-> `Mono` sin stack reactivo), así que se hace `block()` en ese borde. Pasar a un
-> controlador WebFlux sería el upgrade para async real.
+> **Desviación documentada:** la búsqueda en Google Books mantiene el cliente `WebClient` con pipeline `Mono` de la especificación, pero el controlador es WebMVC (no puede devolver `Mono` sin un stack reactivo), por lo que se aplica `block()` en ese borde. Migrar a un controlador WebFlux sería el paso necesario para un flujo asíncrono de extremo a extremo.
 
-## Tests
+## 7. Pruebas
 
-Requires the Docker stack running (`docker compose up -d`).
+Requiere tener los contenedores de Docker en ejecución (`docker compose up -d`).
 
 ```powershell
-.\mvnw.cmd test                              # full suite (MySQL + MongoDB via Docker)
-.\mvnw.cmd test -Dtest=PrestamoRollbackTests # MySQL -> MongoDB rollback proof only
+.\mvnw.cmd test                              # suite completa (MySQL + MongoDB vía Docker)
+.\mvnw.cmd test -Dtest=PrestamoRollbackTests # solo la prueba de rollback MySQL -> MongoDB
 ```
 
-`PrestamoRollbackTests.siMongoFallaRollbackPrestamoYStock` stubs the MongoDB
-`HistorialPrestamoRepository.save` to throw during loan creation and asserts that the
-MySQL `Prestamo` insert and the `Libro` stock decrement are both rolled back — proving
-the transactional audit flow (Mongo write last, MySQL transaction rolls back on failure).
+La prueba `PrestamoRollbackTests.siMongoFallaRollbackPrestamoYStock` simula un fallo en `HistorialPrestamoRepository.save` de MongoDB durante el registro de un préstamo y verifica que tanto la inserción de `Prestamo` como el descuento de stock de `Libro` en MySQL se reviertan por completo, demostrando el flujo transaccional de auditoría (la escritura en MongoDB ocurre al final y la transacción de MySQL realiza _rollback_ si falla).
 
-To verify the rollback **live** against Docker:
+### Verificación manual del rollback contra Docker
 
 ```powershell
-# 1. Stop MongoDB while the app is running
+# 1. Detener MongoDB mientras la aplicación sigue en ejecución
 docker compose stop mongodb
 
-# 2. Attempt to create a loan (returns HTTP 500)
-#    Verify via GET /api/prestamos and GET /api/libros/{id} that neither the loan
-#    nor the stock decrement persisted in MySQL.
+# 2. Intentar registrar un préstamo (devolverá HTTP 500).
+#    Verificar mediante GET /api/prestamos y GET /api/libros/{id} que ni el préstamo
+#    ni el descuento de stock se hayan guardado en MySQL.
 
-# 3. Restore MongoDB
+# 3. Volver a iniciar MongoDB
 docker compose start mongodb
 ```
 
-## Shutdown
+## 8. Resumen de servicios
+
+| Servicio                    | Host        | Puerto  |
+| --------------------------- | ----------- | ------- |
+| Spring Boot (SysBiblio API) | `localhost` | `8080`  |
+| MySQL 8                     | `localhost` | `3306`  |
+| MongoDB 7                   | `localhost` | `27017` |
+
+## 9. Detener el entorno
 
 ```powershell
-docker compose down      # stop containers, keep data volumes
-docker compose down -v   # stop AND delete MySQL/Mongo volumes (full reset)
+docker compose down      # detiene los contenedores y conserva los volúmenes de datos
+docker compose down -v   # detiene los contenedores y elimina los volúmenes de MySQL/MongoDB (reinicio limpio)
 ```
+
+**Curso:** Desarrollo de los Componentes del Negocio  
+**Periodo académico:** 2026-III
